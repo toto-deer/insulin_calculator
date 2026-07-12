@@ -108,6 +108,33 @@
       font-size: .9rem;
     }
     .sub-result { margin-top: 10px; font-size: .9rem; opacity: .92; }
+    .breakdown {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+      text-align: left;
+    }
+    .breakdown div {
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.10);
+    }
+    .breakdown small {
+      display: block;
+      opacity: .78;
+      font-size: .72rem;
+      margin-bottom: 2px;
+    }
+    .breakdown strong { font-size: .9rem; }
+    .needle-result {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.16);
+      font-size: .95rem;
+    }
+    .needle-result strong { font-size: 1.35rem; }
     .error {
       display: none;
       margin: -4px 0 14px;
@@ -195,6 +222,13 @@
     <div class="result-label">必要本数（小数点以下切り上げ）</div>
     <div class="result-number"><span id="resultValue">—</span><span class="unit">本</span></div>
     <p id="formula" class="formula">日数と単位数を入力すると計算結果が表示されます。</p>
+    <div id="breakdown" class="breakdown" hidden>
+      <div><small>合計単位</small><strong id="doseTotal">—</strong></div>
+      <div><small>空打ち合計</small><strong id="primeTotal">—</strong></div>
+      <div><small>合計単位＋空打ち／日</small><strong id="dailyTotal">—</strong></div>
+      <div><small>必要本数（切り上げ前）</small><strong id="rawPens">—</strong></div>
+    </div>
+    <div id="needleResult" class="needle-result" hidden>必要な針：<strong id="needleCount">—</strong> 本</div>
     <div id="subResult" class="sub-result"></div>
   </section>
 
@@ -239,6 +273,8 @@
     $("multiDose").hidden = key !== "1";
     $("singleDose").hidden = key === "1";
     $("singleDoseLabel").textContent = key === "4" ? "週1回の投与単位数" : "1回あたりの投与単位数";
+    document.querySelector("#breakdown div:nth-child(3) small").textContent =
+      key === "4" ? "合計単位＋空打ち／週" : "合計単位＋空打ち／日";
     $("frequency").textContent = c.frequency;
     $("prime").textContent = `${c.prime}単位／回`;
     $("capacity").textContent = `${c.capacity}単位／本`;
@@ -250,6 +286,9 @@
     $("resultValue").textContent = "—";
     $("formula").textContent = "日数と単位数を入力すると計算結果が表示されます。";
     $("subResult").textContent = "";
+    $("breakdown").hidden = true;
+    $("needleResult").hidden = true;
+    ["doseTotal", "primeTotal", "dailyTotal", "rawPens", "needleCount"].forEach(id => $(id).textContent = "—");
     $("error").style.display = "none";
   }
 
@@ -303,22 +342,39 @@
       }
     }
 
-    let usedUnits, count, detail;
+    let usedUnits, count, detail, doseTotal, primeTotal, perPeriodTotal, rawPens, needleCount;
     if (c.weekly) {
       const weeks = Math.ceil(days / 7);
-      usedUnits = weeks * (dose + c.prime);
-      count = Math.ceil(usedUnits / c.capacity);
+      doseTotal = weeks * dose;
+      primeTotal = weeks * c.prime;
+      perPeriodTotal = dose + c.prime;
+      usedUnits = doseTotal + primeTotal;
+      rawPens = usedUnits / c.capacity;
+      count = Math.ceil(rawPens);
+      needleCount = weeks;
       detail = `ceil｛${weeks}週 ×（${formatNumber(dose)}＋${c.prime}）÷ ${c.capacity}｝＝ ${count}本`;
       $("subResult").textContent = `必要週数：ceil（${days}日 ÷ 7）＝ ${weeks}週 ／ 総使用単位：${formatNumber(usedUnits)}単位`;
     } else {
       const primePerDay = c.prime * injectionCount;
-      usedUnits = days * (dose + primePerDay);
-      count = Math.ceil(usedUnits / c.capacity);
+      doseTotal = days * dose;
+      primeTotal = days * primePerDay;
+      perPeriodTotal = dose + primePerDay;
+      usedUnits = doseTotal + primeTotal;
+      rawPens = usedUnits / c.capacity;
+      count = Math.ceil(rawPens);
+      needleCount = days * injectionCount;
       detail = `ceil｛${days}日 ×（${formatNumber(dose)}＋${primePerDay}）÷ ${c.capacity}｝＝ ${count}本`;
       $("subResult").textContent = `1日投与：${formatNumber(dose)}単位 ／ 空打ち：${primePerDay}単位/日 ／ 総使用単位：${formatNumber(usedUnits)}単位`;
     }
     $("resultValue").textContent = count;
     $("formula").textContent = detail;
+    $("doseTotal").textContent = `${formatNumber(doseTotal)}単位`;
+    $("primeTotal").textContent = `${formatNumber(primeTotal)}単位`;
+    $("dailyTotal").textContent = `${formatNumber(perPeriodTotal)}単位`;
+    $("rawPens").textContent = `${formatNumber(rawPens)}本`;
+    $("needleCount").textContent = formatNumber(needleCount);
+    $("breakdown").hidden = false;
+    $("needleResult").hidden = false;
   }
 
   function clearAll() {
