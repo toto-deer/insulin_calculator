@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#176b62">
+  <meta name="robots" content="index,follow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="インスリン本数">
+  <meta name="format-detection" content="telephone=no">
+  <title>インスリン必要本数計算</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <style>
+    :root {
+      --bg: #f2f6f5;
+      --card: #ffffff;
+      --ink: #16302d;
+      --muted: #607572;
+      --main: #176b62;
+      --main-soft: #e3f2ef;
+      --accent: #f3b63f;
+      --danger: #a33c3c;
+      --line: #d7e2df;
+      --shadow: 0 8px 28px rgba(18, 63, 58, .09);
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top right, rgba(23,107,98,.12), transparent 34%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    .app {
+      width: min(100%, 720px);
+      margin: 0 auto;
+      padding: max(18px, env(safe-area-inset-top)) 14px max(30px, env(safe-area-inset-bottom));
+    }
+    header { padding: 8px 4px 16px; }
+    h1 { margin: 0; font-size: clamp(1.45rem, 5vw, 2rem); letter-spacing: .02em; }
+    header p { margin: 8px 0 0; color: var(--muted); line-height: 1.6; font-size: .92rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(215,226,223,.85);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .section-title { margin: 0 0 14px; font-size: 1.05rem; }
+    label { display: block; font-weight: 700; margin-bottom: 7px; }
+    .field { margin-bottom: 16px; }
+    input, select {
+      width: 100%;
+      min-height: 50px;
+      border: 1.5px solid var(--line);
+      border-radius: 13px;
+      background: #fff;
+      color: var(--ink);
+      padding: 11px 13px;
+      font-size: 16px;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--main); box-shadow: 0 0 0 3px rgba(23,107,98,.13); }
+    input::placeholder { color: #9aabaa; }
+    .dose-grid { display: grid; gap: 10px; grid-template-columns: repeat(3, 1fr); }
+    .dose-grid .field { margin: 0; }
+    .dose-grid label { font-size: .9rem; }
+    .config {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .config div { background: var(--main-soft); border-radius: 12px; padding: 10px 8px; text-align: center; }
+    .config small { display: block; color: var(--muted); margin-bottom: 4px; }
+    .config strong { font-size: .98rem; }
+    .result {
+      text-align: center;
+      background: linear-gradient(145deg, #176b62, #10554e);
+      color: #fff;
+      border: none;
+    }
+    .result-label { opacity: .85; font-size: .9rem; }
+    .result-number {
+      min-height: 74px;
+      display: flex;
+      justify-content: center;
+      align-items: baseline;
+      gap: 7px;
+      margin: 4px 0 10px;
+    }
+    #resultValue { font-size: clamp(3.2rem, 17vw, 5.4rem); line-height: 1; font-weight: 800; }
+    .unit { font-size: 1.25rem; font-weight: 700; }
+    .formula {
+      margin: 0;
+      border-radius: 12px;
+      background: rgba(255,255,255,.11);
+      padding: 11px;
+      line-height: 1.55;
+      font-size: .9rem;
+    }
+    .sub-result { margin-top: 10px; font-size: .9rem; opacity: .92; }
+    .error {
+      display: none;
+      margin: -4px 0 14px;
+      color: var(--danger);
+      font-weight: 700;
+      font-size: .9rem;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary { color: white; background: var(--main); }
+    .secondary { color: var(--main); background: var(--main-soft); }
+    details { font-size: .9rem; color: var(--muted); line-height: 1.65; }
+    summary { color: var(--ink); font-weight: 700; cursor: pointer; }
+    .notice {
+      border-left: 4px solid var(--accent);
+      padding: 11px 12px;
+      background: #fff9e9;
+      color: #665024;
+      border-radius: 4px 12px 12px 4px;
+      font-size: .83rem;
+      line-height: 1.6;
+    }
+    footer { text-align: center; color: var(--muted); font-size: .76rem; padding: 4px 8px; }
+    @media (max-width: 430px) {
+      .config { grid-template-columns: 1fr; }
+      .config div { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+      .config small { margin: 0; }
+    }
+  </style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>インスリン必要本数計算</h1>
+    <p>退院処方時の必要本数を、投与日数・単位数・製剤パターンから切り上げ計算します。</p>
+  </header>
+
+  <section class="card">
+    <h2 class="section-title">入力</h2>
+    <div class="field">
+      <label for="pattern">計算パターン</label>
+      <select id="pattern">
+        <option value="1">① 1日1〜3回／空打ち2単位／300単位製剤</option>
+        <option value="2">② 1日1回／空打ち2単位／300単位製剤</option>
+        <option value="3">③ 1日1回／空打ち3単位／450単位製剤</option>
+        <option value="4">④ 週1回／空打ち10単位／300単位製剤</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="days">必要日数</label>
+      <input id="days" type="number" inputmode="numeric" min="1" step="1" placeholder="例：60" autocomplete="off">
+    </div>
+
+    <div id="multiDose">
+      <label>1回あたりの投与単位数</label>
+      <div class="dose-grid">
+        <div class="field"><label for="dose1">朝</label><input id="dose1" type="number" inputmode="decimal" min="0" step="0.1" placeholder="単位"></div>
+        <div class="field"><label for="dose2">昼</label><input id="dose2" type="number" inputmode="decimal" min="0" step="0.1" placeholder="単位"></div>
+        <div class="field"><label for="dose3">夕</label><input id="dose3" type="number" inputmode="decimal" min="0" step="0.1" placeholder="単位"></div>
+      </div>
+    </div>
+
+    <div id="singleDose" class="field" hidden>
+      <label id="singleDoseLabel" for="doseSingle">1回あたりの投与単位数</label>
+      <input id="doseSingle" type="number" inputmode="decimal" min="0" step="0.1" placeholder="単位">
+    </div>
+
+    <div class="config" aria-label="選択中の設定">
+      <div><small>投与頻度</small><strong id="frequency">1日1〜3回</strong></div>
+      <div><small>空打ち</small><strong id="prime">2単位／回</strong></div>
+      <div><small>含有量</small><strong id="capacity">300単位／本</strong></div>
+    </div>
+  </section>
+
+  <p id="error" class="error" role="alert"></p>
+
+  <section class="card result" aria-live="polite">
+    <div class="result-label">必要本数（小数点以下切り上げ）</div>
+    <div class="result-number"><span id="resultValue">—</span><span class="unit">本</span></div>
+    <p id="formula" class="formula">日数と単位数を入力すると計算結果が表示されます。</p>
+    <div id="subResult" class="sub-result"></div>
+  </section>
+
+  <section class="card actions">
+    <button id="calcButton" class="primary" type="button">計算する</button>
+    <button id="clearButton" class="secondary" type="button">入力を消去</button>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>計算方法</summary>
+      <p>①〜③：必要本数 ＝ ceil｛必要日数 ×（1日投与単位数 ＋ 1日の空打ち単位数）÷ 1本の含有単位数｝</p>
+      <p>④：必要週数 ＝ ceil（必要日数 ÷ 7）、必要本数 ＝ ceil｛必要週数 ×（週1回投与単位数 ＋ 空打ち10単位）÷ 300｝</p>
+      <p>①では、0より大きい単位数が入力された回数だけ空打ちを加算します。</p>
+    </details>
+  </section>
+
+  <p class="notice">本ツールは計算補助用です。実際の処方は製剤の規格、投与方法、予備分、院内ルール等を確認し、医師・薬剤師などの医療従事者が最終判断してください。入力内容は端末内で計算され、外部へ送信しません。</p>
+  <footer>インスリン必要本数計算ツール</footer>
+</main>
+
+<script>
+(() => {
+  const configs = {
+    1: { frequency: "1日1〜3回", prime: 2, capacity: 300, weekly: false },
+    2: { frequency: "1日1回", prime: 2, capacity: 300, weekly: false },
+    3: { frequency: "1日1回", prime: 3, capacity: 450, weekly: false },
+    4: { frequency: "週1回", prime: 10, capacity: 300, weekly: true }
+  };
+
+  const $ = id => document.getElementById(id);
+  const pattern = $("pattern");
+  const numericInputs = ["days", "dose1", "dose2", "dose3", "doseSingle"].map($);
+
+  function formatNumber(value) {
+    return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
+  }
+
+  function updatePattern() {
+    const key = pattern.value;
+    const c = configs[key];
+    $("multiDose").hidden = key !== "1";
+    $("singleDose").hidden = key === "1";
+    $("singleDoseLabel").textContent = key === "4" ? "週1回の投与単位数" : "1回あたりの投与単位数";
+    $("frequency").textContent = c.frequency;
+    $("prime").textContent = `${c.prime}単位／回`;
+    $("capacity").textContent = `${c.capacity}単位／本`;
+    resetResult();
+    calculate(false);
+  }
+
+  function resetResult() {
+    $("resultValue").textContent = "—";
+    $("formula").textContent = "日数と単位数を入力すると計算結果が表示されます。";
+    $("subResult").textContent = "";
+    $("error").style.display = "none";
+  }
+
+  function showError(message) {
+    $("error").textContent = message;
+    $("error").style.display = "block";
+  }
+
+  function calculate(showValidation = true) {
+    const key = pattern.value;
+    const c = configs[key];
+    const daysRaw = $("days").value.trim();
+    const days = Number(daysRaw);
+
+    $("error").style.display = "none";
+    if (!daysRaw) { resetResult(); return; }
+    if (!Number.isFinite(days) || days <= 0 || !Number.isInteger(days)) {
+      resetResult();
+      if (showValidation) showError("必要日数は1以上の整数で入力してください。");
+      return;
+    }
+
+    let dose = 0;
+    let injectionCount = 1;
+
+    if (key === "1") {
+      const raw = [$("dose1").value, $("dose2").value, $("dose3").value];
+      const entered = raw.filter(v => v.trim() !== "");
+      if (entered.length === 0) { resetResult(); return; }
+      const doses = raw.map(v => v.trim() === "" ? 0 : Number(v));
+      if (doses.some(v => !Number.isFinite(v) || v < 0)) {
+        resetResult();
+        if (showValidation) showError("単位数は0以上の数値で入力してください。");
+        return;
+      }
+      injectionCount = doses.filter(v => v > 0).length;
+      if (injectionCount === 0) {
+        resetResult();
+        if (showValidation) showError("朝・昼・夕のいずれかに0より大きい単位数を入力してください。");
+        return;
+      }
+      dose = doses.reduce((a, b) => a + b, 0);
+    } else {
+      const raw = $("doseSingle").value.trim();
+      if (!raw) { resetResult(); return; }
+      dose = Number(raw);
+      if (!Number.isFinite(dose) || dose <= 0) {
+        resetResult();
+        if (showValidation) showError("単位数は0より大きい数値で入力してください。");
+        return;
+      }
+    }
+
+    let usedUnits, count, detail;
+    if (c.weekly) {
+      const weeks = Math.ceil(days / 7);
+      usedUnits = weeks * (dose + c.prime);
+      count = Math.ceil(usedUnits / c.capacity);
+      detail = `ceil｛${weeks}週 ×（${formatNumber(dose)}＋${c.prime}）÷ ${c.capacity}｝＝ ${count}本`;
+      $("subResult").textContent = `必要週数：ceil（${days}日 ÷ 7）＝ ${weeks}週 ／ 総使用単位：${formatNumber(usedUnits)}単位`;
+    } else {
+      const primePerDay = c.prime * injectionCount;
+      usedUnits = days * (dose + primePerDay);
+      count = Math.ceil(usedUnits / c.capacity);
+      detail = `ceil｛${days}日 ×（${formatNumber(dose)}＋${primePerDay}）÷ ${c.capacity}｝＝ ${count}本`;
+      $("subResult").textContent = `1日投与：${formatNumber(dose)}単位 ／ 空打ち：${primePerDay}単位/日 ／ 総使用単位：${formatNumber(usedUnits)}単位`;
+    }
+    $("resultValue").textContent = count;
+    $("formula").textContent = detail;
+  }
+
+  function clearAll() {
+    numericInputs.forEach(el => el.value = "");
+    pattern.value = "1";
+    updatePattern();
+    $("days").focus();
+  }
+
+  pattern.addEventListener("change", updatePattern);
+  numericInputs.forEach(el => el.addEventListener("input", () => calculate(false)));
+  $("calcButton").addEventListener("click", () => calculate(true));
+  $("clearButton").addEventListener("click", clearAll);
+  updatePattern();
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+  }
+})();
+</script>
+</body>
+</html>
